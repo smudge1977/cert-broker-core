@@ -46,7 +46,7 @@ docker run --name cert-broker \
   --volume cert-broker-data:/data \
   --publish 8443:8443 \
   --restart unless-stopped \
-  ghcr.io/smudge1977/cert-broker-core:v1.0.0
+  ghcr.io/smudge1977/cert-broker-core:v1.2.0
 ```
 
 The broker listens on port `8443` and exposes the renewal endpoint at `/renew`. The image also runs a `127.0.0.1:8080/status` readiness listener for its built-in Docker healthcheck; port 8080 is not exposed. If a proxy is used for 8443, preserve the end-to-end mTLS connection with TCP/TLS passthrough; do not terminate and re-originate it unless the identity semantics are deliberately preserved. Keep `broker.env` private because it contains the Route 53 API credentials.
@@ -61,4 +61,4 @@ pytest
 docker build -t cert-broker-core:local .
 ```
 
-Published images are available from `ghcr.io/smudge1977/cert-broker-core`. Production consumers should pin an immutable version or digest. The initial independent product release is `1.0.0`.
+Published images are available from `ghcr.io/smudge1977/cert-broker-core`. Production consumers should pin an immutable version or digest. The latest documented product release is `1.2.0`.

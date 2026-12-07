@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 - 2026-12-07
+
+- Add mTLS-protected `/healthz`, `/readyz`, and Prometheus `/metrics` endpoints.
+- Add loopback-only unauthenticated `/status` for container readiness probes.
+- Add the built-in Docker healthcheck and Python status probe.
+- Publish JSON Schemas for operational response contracts.
+- Add bounded request, authorization, issuance, latency, and uptime metrics.
+- Document operational endpoint exposure and readiness semantics.
+
 ## 1.0.1 - 2026-12-07
 
 - Add Apache License 2.0.
