@@ -89,3 +89,67 @@ def test_server_cert_uses_supplied_certificate_and_key(route53_config, tmp_path)
 
     assert server_cert.cert_file == cert_path
     assert server_cert.key_file == key_path
+
+
+def test_health_endpoint_is_available_over_mtls(running_server, registry, tmp_path):
+    cert_pem, key = registry.add("site1")
+    login = tmp_path / "health.pem"
+    login.write_text(key + cert_pem)
+    conn = http.client.HTTPSConnection("127.0.0.1", running_server, context=_client_ctx(login), timeout=10)
+
+    conn.request("GET", "/healthz")
+    resp = conn.getresponse()
+
+    assert resp.status == 200
+    assert json.loads(resp.read()) == {"status": "ok"}
+
+
+def test_readiness_reports_not_ready_when_local_ca_missing(running_server, registry, tmp_path):
+    cert_pem, key = registry.add("site1")
+    login = tmp_path / "ready.pem"
+    login.write_text(key + cert_pem)
+    registry.ca_cert_path.unlink()
+    conn = http.client.HTTPSConnection("127.0.0.1", running_server, context=_client_ctx(login), timeout=10)
+
+    conn.request("GET", "/readyz")
+    resp = conn.getresponse()
+    payload = json.loads(resp.read())
+
+    assert resp.status == 503
+    assert payload["status"] == "not_ready"
+    assert payload["checks"]["client_ca"] is False
+
+
+def test_metrics_are_low_cardinality_and_include_renewal_result(running_server, registry, tmp_path):
+    cert_pem, key = registry.add("site1")
+    login = tmp_path / "metrics.pem"
+    login.write_text(key + cert_pem)
+    client = _client_ctx(login)
+    renew = http.client.HTTPSConnection("127.0.0.1", running_server, context=client, timeout=10)
+    renew.request(
+        "POST",
+        "/renew",
+        body=json.dumps({"csr_pem": make_csr_pem(f"site1.{DOMAIN}").decode()}),
+        headers={"Content-Type": "application/json"},
+    )
+    assert renew.getresponse().status == 200
+    metrics = http.client.HTTPSConnection("127.0.0.1", running_server, context=client, timeout=10)
+
+    metrics.request("GET", "/metrics")
+    resp = metrics.getresponse()
+    body = resp.read().decode()
+
+    assert resp.status == 200
+    assert resp.getheader("Content-Type") == "text/plain; version=0.0.4"
+    assert 'cert_broker_requests_total{status="200",outcome="issued"} 1' in body
+    assert 'cert_broker_issuance_total{result="success"} 1' in body
+    assert "site1" not in body
+    assert DOMAIN not in body
+
+
+def test_operational_endpoints_still_require_client_certificate(running_server):
+    conn = http.client.HTTPSConnection("127.0.0.1", running_server, context=_client_ctx(), timeout=10)
+
+    with pytest.raises((ssl.SSLError, ConnectionError, http.client.RemoteDisconnected)):
+        conn.request("GET", "/metrics")
+        conn.getresponse()

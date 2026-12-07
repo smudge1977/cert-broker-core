@@ -19,6 +19,7 @@ from .fsutil import atomic_write
 from .issuers import AcmeIssuer, CertificateIssuer
 from .logging_util import OpLogger
 from .local_ca import LocalCaIssuer
+from .metrics import readiness
 from .service import Broker
 
 MAX_BODY_BYTES = 64 * 1024
@@ -88,9 +89,11 @@ class _Handler(BaseHTTPRequestHandler):
         self.connection.do_handshake()
 
     def _send(self, status: int, payload: dict) -> None:
-        body = json.dumps(payload).encode()
+        self._send_bytes(status, json.dumps(payload).encode(), "application/json")
+
+    def _send_bytes(self, status: int, body: bytes, content_type: str) -> None:
         self.send_response(status)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -111,6 +114,27 @@ class _Handler(BaseHTTPRequestHandler):
         status, payload = self.server.broker.renew(self.connection.getpeercert(binary_form=True), body)
         self._send(status, payload)
 
+    def do_GET(self) -> None:
+        if self.path == "/healthz":
+            self._send(200, {"status": "ok"})
+            return
+        if self.path == "/readyz":
+            is_ready, checks = readiness(
+                True,
+                self.server.broker.client_ca_path,
+                self.server.server_cert_file,
+            )
+            self._send(200 if is_ready else 503, {"status": "ready" if is_ready else "not_ready", "checks": checks})
+            return
+        if self.path == "/metrics":
+            self._send_bytes(
+                200,
+                self.server.broker.metrics.render().encode(),
+                "text/plain; version=0.0.4",
+            )
+            return
+        self._send(404, {"error": "not found"})
+
     def log_message(self, format: str, *args) -> None:
         _logger.info("[http] %s %s", self.address_string(), format % args)
 
@@ -118,9 +142,10 @@ class _Handler(BaseHTTPRequestHandler):
 class BrokerHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address: tuple[str, int], broker: Broker, ctx: ssl.SSLContext):
+    def __init__(self, address: tuple[str, int], broker: Broker, ctx: ssl.SSLContext, server_cert: ServerCert | None = None):
         super().__init__(address, _Handler)
         self.broker = broker
+        self.server_cert_file = server_cert.cert_file if server_cert else broker.server_cert_path
         # Handshake happens in the per-connection thread (_Handler.setup), not in accept().
         self.socket = ctx.wrap_socket(self.socket, server_side=True, do_handshake_on_connect=False)
 
@@ -164,7 +189,7 @@ def main() -> None:
     if not config.server_cert_file:
         threading.Thread(target=_refresh_loop, args=(server_cert, ctx, stop), daemon=True).start()
 
-    httpd = BrokerHTTPServer((config.listen_host, config.listen_port), Broker(config, registry, issuer), ctx)
+    httpd = BrokerHTTPServer((config.listen_host, config.listen_port), Broker(config, registry, issuer), ctx, server_cert)
     _logger.info(
         "[op=startup] cert-broker domain=%s source=%s hostname=%s listening on %s:%s",
         config.domain, config.cert_source, config.hostname, config.listen_host, config.listen_port,

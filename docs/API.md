@@ -86,7 +86,39 @@ Responses use JSON with an `error` string. Broker-generated renewal errors also 
 | `413 Payload Too Large` | Request body exceeds 64 KiB. |
 | `502 Bad Gateway` | Certificate issuer failed; check broker logs using `request_id`. |
 
-## Example with curl
+## Operational endpoints
+
+Operational endpoints use the same HTTPS listener and therefore require a valid broker mTLS login certificate:
+
+- `GET /healthz` returns `200` while the process can serve requests.
+- `GET /readyz` returns `200` when local configuration, client CA, and broker server certificate material are loadable; otherwise it returns `503` with boolean checks.
+- `GET /metrics` returns Prometheus text exposition format.
+
+The conventional `z` suffix distinguishes operational URLs such as `/healthz` from application resources and follows common Kubernetes/operator conventions. It does not change the endpoint's semantics; the suffix simply makes probe endpoints easy to identify and avoids likely collisions with product routes.
+
+Readiness intentionally checks only local prerequisites. Transient ACME or DNS-provider outages do not make the broker unready because doing so can cause unnecessary restarts and disrupt valid requests. Issuance failures are reported through metrics and logs instead.
+
+Metrics use fixed, bounded labels only. Login IDs, DNS names, certificate serials, request IDs, and credential material are never metric labels. The principal series cover:
+
+- renewal requests by HTTP status and fixed outcome;
+- authorization allow/deny totals;
+- issuance success/failure totals and duration;
+- renewal request duration;
+- process uptime.
+
+A monitoring identity should use a dedicated low-privilege broker login if probes are performed remotely. Alternatively, a deployment can restrict the existing listener to a trusted monitoring network. TCP/TLS proxies must preserve mTLS identity semantics.
+
+Example checks:
+
+```sh
+curl --cert monitor.pem --key monitor.pem \
+  https://broker.example.com/healthz
+
+curl --cert monitor.pem --key monitor.pem \
+  https://broker.example.com/metrics
+```
+
+## Renewal request example
 
 The login PEM produced by `broker-admin add-client` contains both the mTLS client certificate and private key, so the same file can be supplied to `--cert` and `--key`:
 
