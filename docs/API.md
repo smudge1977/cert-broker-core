@@ -94,7 +94,15 @@ Operational endpoints use the same HTTPS listener and therefore require a valid 
 - `GET /readyz` returns `200` when local configuration, client CA, and broker server certificate material are loadable; otherwise it returns `503` with boolean checks.
 - `GET /metrics` returns Prometheus text exposition format.
 
-The conventional `z` suffix distinguishes operational URLs such as `/healthz` from application resources and follows common Kubernetes/operator conventions. It does not change the endpoint's semantics; the suffix simply makes probe endpoints easy to identify and avoids likely collisions with product routes.
+The container also starts an unauthenticated loopback-only `http://127.0.0.1:8080/status` listener for its built-in Docker healthcheck. Port 8080 is not exposed by the image. `STATUS_HOST` is intentionally restricted to loopback and `STATUS_PORT` may be changed when needed. Docker healthchecks call the bundled `cert_broker.probe` module, so no curl or external utility is required.
+
+Response contracts:
+
+- [healthz schema](schemas/health.schema.json)
+- [readyz schema](schemas/readiness.schema.json)
+- [internal status schema](schemas/status.schema.json)
+
+Prometheus `/metrics` is defined by the Prometheus text exposition format rather than JSON Schema.
 
 Readiness intentionally checks only local prerequisites. Transient ACME or DNS-provider outages do not make the broker unready because doing so can cause unnecessary restarts and disrupt valid requests. Issuance failures are reported through metrics and logs instead.
 

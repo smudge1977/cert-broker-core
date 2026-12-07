@@ -7,7 +7,8 @@ from dataclasses import replace
 
 import pytest
 
-from cert_broker.server import BrokerHTTPServer, ServerCert, build_ssl_context
+from cert_broker.server import BrokerHTTPServer, ServerCert, StatusHTTPServer, build_ssl_context
+from cert_broker.probe import main as probe_main
 from cert_broker.service import Broker
 from tests.conftest import DOMAIN, key_pem, make_csr_pem, make_fullchain_pem, new_key
 
@@ -153,3 +154,71 @@ def test_operational_endpoints_still_require_client_certificate(running_server):
     with pytest.raises((ssl.SSLError, ConnectionError, http.client.RemoteDisconnected)):
         conn.request("GET", "/metrics")
         conn.getresponse()
+
+
+def test_internal_status_endpoint_reports_ready_without_mtls(route53_config, registry, tmp_path):
+    key = new_key()
+    tls_dir = route53_config.data_dir / "tls"
+    tls_dir.mkdir()
+    cert_path = tls_dir / "server.fullchain.pem"
+    cert_path.write_text(make_fullchain_pem([f"ca-broker.{DOMAIN}"], key))
+    server = StatusHTTPServer(
+        ("127.0.0.1", 0),
+        Broker(route53_config, registry, FakeAcmeIssuer()),
+        cert_path,
+    )
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        conn.request("GET", "/status")
+        response = conn.getresponse()
+        payload = json.loads(response.read())
+        assert response.status == 200
+        assert payload == {
+            "status": "ready",
+            "checks": {
+                "configured": True,
+                "client_ca": True,
+                "server_certificate": True,
+            },
+        }
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_docker_probe_uses_status_endpoint(monkeypatch, route53_config, registry, tmp_path):
+    key = new_key()
+    tls_dir = route53_config.data_dir / "tls"
+    tls_dir.mkdir(exist_ok=True)
+    cert_path = tls_dir / "server.fullchain.pem"
+    cert_path.write_text(make_fullchain_pem([f"ca-broker.{DOMAIN}"], key))
+    server = StatusHTTPServer(
+        ("127.0.0.1", 0), Broker(route53_config, registry, FakeAcmeIssuer()), cert_path
+    )
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    monkeypatch.setenv("STATUS_URL", f"http://127.0.0.1:{server.server_address[1]}/status")
+    try:
+        assert probe_main() == 0
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_config_rejection_on_invalid_tls(route53_config, registry, tmp_path):
+    key = new_key()
+    bad_cert_path = tmp_path / "bad_cert.pem"
+    key_path = tmp_path / "server.key"
+    bad_cert_path.write_text("notarealcert")
+    key_path.write_text(key_pem(key))
+    config = replace(
+        route53_config,
+        server_cert_file=bad_cert_path,
+        server_key_file=key_path,
+    )
+    server_cert = ServerCert(config, FakeAcmeIssuer())
+
+    with pytest.raises((ssl.SSLError, ValueError)):
+        build_ssl_context(server_cert, registry)

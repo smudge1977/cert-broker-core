@@ -153,6 +153,49 @@ class BrokerHTTPServer(ThreadingHTTPServer):
         _logger.error("[http] %s connection error: %s", client_address[0], sys.exc_info()[1])
 
 
+class _StatusHandler(BaseHTTPRequestHandler):
+    server: "StatusHTTPServer"
+    server_version = "cert-broker-status"
+    sys_version = ""
+
+    def _send(self, status: int, payload: dict) -> None:
+        body = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self) -> None:
+        if self.path != "/status":
+            self._send(404, {"error": "not found"})
+            return
+        is_ready, checks = readiness(
+            True,
+            self.server.broker.client_ca_path,
+            self.server.server_cert_file,
+        )
+        payload = {
+            "status": "ready" if is_ready else "not_ready",
+            "checks": checks,
+        }
+        self._send(200 if is_ready else 503, payload)
+
+    def log_message(self, format: str, *args) -> None:
+        _logger.info("[status] %s %s", self.address_string(), format % args)
+
+
+class StatusHTTPServer(ThreadingHTTPServer):
+    """No-auth operational listener; callers must bind it to container loopback."""
+
+    daemon_threads = True
+
+    def __init__(self, address: tuple[str, int], broker: Broker, server_cert_file):
+        super().__init__(address, _StatusHandler)
+        self.broker = broker
+        self.server_cert_file = server_cert_file
+
+
 def _refresh_loop(server_cert: ServerCert, ctx: ssl.SSLContext, stop: threading.Event) -> None:
     while not stop.wait(REFRESH_INTERVAL_S):
         try:
@@ -190,14 +233,20 @@ def main() -> None:
         threading.Thread(target=_refresh_loop, args=(server_cert, ctx, stop), daemon=True).start()
 
     httpd = BrokerHTTPServer((config.listen_host, config.listen_port), Broker(config, registry, issuer), ctx, server_cert)
+    broker = httpd.broker
+    status_httpd = StatusHTTPServer((config.status_host, config.status_port), broker, server_cert.cert_file)
+    threading.Thread(target=status_httpd.serve_forever, daemon=True).start()
     _logger.info(
-        "[op=startup] cert-broker domain=%s source=%s hostname=%s listening on %s:%s",
+        "[op=startup] cert-broker domain=%s source=%s hostname=%s listening on %s:%s status on %s:%s",
         config.domain, config.cert_source, config.hostname, config.listen_host, config.listen_port,
+        config.status_host, config.status_port,
     )
     try:
         httpd.serve_forever()
     finally:
         stop.set()
+        status_httpd.shutdown()
+        status_httpd.server_close()
 
 
 if __name__ == "__main__":
