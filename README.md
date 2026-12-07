@@ -34,6 +34,22 @@ A containerized certificate broker that keeps ACME and DNS credentials at a trus
 
 ## Quick start
 
+Copy the example environment file, replace its domain, ACME, and Route 53 values, then run the published image with persistent state:
+
+```sh
+cp broker.env.example broker.env
+docker run --name cert-broker \
+  --env-file broker.env \
+  --volume cert-broker-data:/data \
+  --publish 8443:8443 \
+  --restart unless-stopped \
+  ghcr.io/smudge1977/cert-broker-core:v1.0.0
+```
+
+The broker listens on port `8443` and exposes the renewal endpoint at `/renew`. If a proxy is used, preserve the end-to-end mTLS connection with TCP/TLS passthrough; do not terminate and re-originate it unless the identity semantics are deliberately preserved. Keep `broker.env` private because it contains the Route 53 API credentials.
+
+For local development:
+
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
