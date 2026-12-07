@@ -45,6 +45,14 @@ Three trust decisions remain separate:
 
 The separately maintained Caddy issuer module posts CSRs to the same `/renew` contract and retains served private keys locally. See the product README for the integration link.
 
+## Operational endpoints
+
+Liveness, readiness, and metrics share the broker's mTLS listener rather than creating a second unauthenticated service. `/healthz` checks process responsiveness, `/readyz` checks local CA and server-certificate prerequisites, and `/metrics` exposes bounded in-process Prometheus counters and summaries.
+
+Readiness deliberately excludes external ACME and DNS reachability to prevent upstream failures from triggering restart loops. Request and issuer failures remain visible in metrics and structured logs.
+
+Metric labels are fixed enumerations only; authenticated login IDs, DNS names, request IDs, serials, CSRs, and credentials are never exported. Monitoring systems should present a dedicated broker login certificate or reach a network-restricted listener with an authorized credential.
+
 ## Future runtime adapters
 
 Future serverless or alternate runtime adapters should reuse issuance, authorization, and storage primitives rather than duplicating broker behavior. Any new adapter must preserve the same mTLS identity mapping, CSR boundary, authorization checks, and concurrency-safe persistence contract.

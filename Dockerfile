@@ -23,5 +23,7 @@ COPY --from=builder --chown=65532:65532 /build/data /data
 
 VOLUME ["/data"]
 EXPOSE 8443
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD ["/venv/bin/python", "-m", "cert_broker.probe"]
 ENTRYPOINT ["/venv/bin/python"]
 CMD ["-m", "cert_broker.server"]

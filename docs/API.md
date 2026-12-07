@@ -86,7 +86,47 @@ Responses use JSON with an `error` string. Broker-generated renewal errors also 
 | `413 Payload Too Large` | Request body exceeds 64 KiB. |
 | `502 Bad Gateway` | Certificate issuer failed; check broker logs using `request_id`. |
 
-## Example with curl
+## Operational endpoints
+
+Operational endpoints use the same HTTPS listener and therefore require a valid broker mTLS login certificate:
+
+- `GET /healthz` returns `200` while the process can serve requests.
+- `GET /readyz` returns `200` when local configuration, client CA, and broker server certificate material are loadable; otherwise it returns `503` with boolean checks.
+- `GET /metrics` returns Prometheus text exposition format.
+
+The container also starts an unauthenticated loopback-only `http://127.0.0.1:8080/status` listener for its built-in Docker healthcheck. Port 8080 is not exposed by the image. `STATUS_HOST` is intentionally restricted to loopback and `STATUS_PORT` may be changed when needed. Docker healthchecks call the bundled `cert_broker.probe` module, so no curl or external utility is required.
+
+Response contracts:
+
+- [healthz schema](schemas/health.schema.json)
+- [readyz schema](schemas/readiness.schema.json)
+- [internal status schema](schemas/status.schema.json)
+
+Prometheus `/metrics` is defined by the Prometheus text exposition format rather than JSON Schema.
+
+Readiness intentionally checks only local prerequisites. Transient ACME or DNS-provider outages do not make the broker unready because doing so can cause unnecessary restarts and disrupt valid requests. Issuance failures are reported through metrics and logs instead.
+
+Metrics use fixed, bounded labels only. Login IDs, DNS names, certificate serials, request IDs, and credential material are never metric labels. The principal series cover:
+
+- renewal requests by HTTP status and fixed outcome;
+- authorization allow/deny totals;
+- issuance success/failure totals and duration;
+- renewal request duration;
+- process uptime.
+
+A monitoring identity should use a dedicated low-privilege broker login if probes are performed remotely. Alternatively, a deployment can restrict the existing listener to a trusted monitoring network. TCP/TLS proxies must preserve mTLS identity semantics.
+
+Example checks:
+
+```sh
+curl --cert monitor.pem --key monitor.pem \
+  https://broker.example.com/healthz
+
+curl --cert monitor.pem --key monitor.pem \
+  https://broker.example.com/metrics
+```
+
+## Renewal request example
 
 The login PEM produced by `broker-admin add-client` contains both the mTLS client certificate and private key, so the same file can be supplied to `--cert` and `--key`:
 

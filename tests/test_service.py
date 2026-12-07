@@ -310,3 +310,12 @@ def test_config_loads_multiple_patterns_per_controlled_login(monkeypatch):
     assert config.controlled_login_policies == {
         "lab181": (".*something.*", r".*\.site\..*")
     }
+
+
+def test_config_requires_status_listener_on_loopback(monkeypatch):
+    monkeypatch.setenv("BROKER_DOMAIN", "example.com")
+    monkeypatch.setenv("CERT_SOURCE", "local_ca")
+    monkeypatch.setenv("STATUS_HOST", "0.0.0.0")
+
+    with pytest.raises(ConfigError, match="STATUS_HOST must remain bound to loopback"):
+        Config.from_env()

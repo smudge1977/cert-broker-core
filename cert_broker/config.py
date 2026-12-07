@@ -67,6 +67,8 @@ class Config:
     controlled_login_policies: dict[str, tuple[str, ...]] | None = None
     listen_host: str = "0.0.0.0"
     listen_port: int = 8443
+    status_host: str = "127.0.0.1"
+    status_port: int = 8080
     acme_directory_url: str = ""
     acme_contact_email: str = ""
     server_cert_file: Path | None = None
@@ -98,6 +100,8 @@ class Config:
             ),
             listen_host=os.environ.get("LISTEN_HOST", "0.0.0.0"),
             listen_port=int(os.environ.get("LISTEN_PORT", "8443")),
+            status_host=os.environ.get("STATUS_HOST", "127.0.0.1"),
+            status_port=int(os.environ.get("STATUS_PORT", "8080")),
             acme_directory_url=os.environ.get("ACME_DIRECTORY_URL", ""),
             acme_contact_email=os.environ.get("ACME_CONTACT_EMAIL", ""),
             server_cert_file=Path(server_cert_file) if server_cert_file else None,
@@ -108,4 +112,6 @@ class Config:
             _require("ACME_CONTACT_EMAIL")
         if "*" in cfg.hostname or not (cfg.hostname == domain or cfg.hostname.endswith(f".{domain}")):
             raise ConfigError(f"BROKER_HOSTNAME {cfg.hostname} is not under {domain}")
+        if cfg.status_host not in {"127.0.0.1", "::1", "localhost"}:
+            raise ConfigError("STATUS_HOST must remain bound to loopback")
         return cfg

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/smudge1977/cert-broker-core/schemas/readiness.schema.json",
+  "title": "Broker readiness response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "checks"],
+  "properties": {
+    "status": { "enum": ["ready", "not_ready"] },
+    "checks": {
+      "$ref": "#/$defs/checks"
+    }
+  },
+  "$defs": {
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["configured", "client_ca", "server_certificate"],
+      "properties": {
+        "configured": { "type": "boolean" },
+        "client_ca": { "type": "boolean" },
+        "server_certificate": { "type": "boolean" }
+      }
+    }
+  }
+}
