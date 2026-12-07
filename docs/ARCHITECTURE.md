@@ -1,8 +1,19 @@
 # Architecture
 
+## Why use a broker?
+
+- Keep DNS and ACME credentials in one controlled place.
+- Allow certificate-dependent hosts to run without DNS or cloud API access.
+- Keep each service private key on its originating host; only CSRs cross the boundary.
+- Avoid distributing broad DNS-provider credentials to service hosts.
+- Authorize and audit every requested CN/SAN before ACME or DNS work begins.
+- Support restricted or offline-facing hosts with only a narrow broker mTLS connection.
+- Revoke broker access independently by replacing or removing a login certificate.
+- Give Caddy and other clients one stable issuance contract.
+
 ## Runtime
 
-The core service is a single Python container that exposes the HTTP renewal endpoint documented in [api.md](../api.md).
+The core service is a single Python container that exposes the HTTP renewal endpoint documented in [API.md](API.md).
 
 - One broker instance serves one base domain.
 - Route 53 DNS-01 mode obtains publicly trusted certificates from ACME.
