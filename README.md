@@ -23,7 +23,7 @@ A containerized certificate broker that keeps ACME and DNS credentials at a trus
 - **Credential boundary:** ACME and cloud/DNS API credentials exist only at the broker.
 - **Authorization:** login subtree by default, with optional controlled regex policies.
 - **Issuers:** ACME DNS-01 through Route 53 and optional local private CA.
-- **Clients:** Caddy integration is maintained in [smudge1977/caddy-cert-broker](https://github.com/smudge1977/caddy-cert-broker).
+- **Clients:** Caddy integration is maintained in [smudge1977/cert-broker-caddy](https://github.com/smudge1977/cert-broker-caddy).
 
 ## Documentation
 
