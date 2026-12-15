@@ -14,6 +14,20 @@ from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 
 
+DEHYDRATED_KEY_DIGEST = r"""
+import hashlib
+from pathlib import Path
+from cryptography.hazmat.primitives import serialization
+
+key = serialization.load_pem_private_key(Path('/run/dehydrated/site.key').read_bytes(), password=None)
+public = key.public_key().public_bytes(
+    serialization.Encoding.DER,
+    serialization.PublicFormat.SubjectPublicKeyInfo,
+)
+print(hashlib.sha256(public).hexdigest())
+"""
+
+
 BROKER_KEY_SCAN = r"""
 import sys
 from pathlib import Path
@@ -49,6 +63,14 @@ def spki_digest(public_key) -> str:
 
 def cert_fingerprint(cert: x509.Certificate) -> str:
     return hashlib.sha256(cert.public_bytes(serialization.Encoding.DER)).hexdigest()
+
+
+def dehydrated_key_digest(compose: list[str]) -> str:
+    result = subprocess.run(
+        compose + ["exec", "-T", "dehydrated", "/opt/cert-broker-venv/bin/python", "-c", DEHYDRATED_KEY_DIGEST],
+        check=True, capture_output=True, text=True,
+    )
+    return result.stdout.strip()
 
 
 def tls_request(host: str, port: int, path: str, ca_file: Path, expected: bytes, timeout: int = 300):
@@ -138,12 +160,12 @@ def main() -> None:
     if "dehydrated.integration.test" not in dehydrated_names:
         raise RuntimeError(f"nginx served unexpected DNS names: {dehydrated_names}")
 
-    dehydrated_key = serialization.load_pem_private_key(
-        (args.runtime / "dehydrated" / "site.key").read_bytes(), password=None
-    )
+    compose = ["docker", "compose", "-p", args.compose_project]
+    for compose_file in args.compose_file:
+        compose.extend(["-f", compose_file])
     caddy_digest = spki_digest(caddy_cert.public_key())
     dehydrated_digest = spki_digest(dehydrated_cert.public_key())
-    if spki_digest(dehydrated_key.public_key()) != dehydrated_digest:
+    if dehydrated_key_digest(compose) != dehydrated_digest:
         raise RuntimeError("nginx served certificate does not match the Dehydrated-side private key")
 
     fingerprints = {
@@ -163,9 +185,6 @@ def main() -> None:
 
     storage = args.runtime / "caddy-storage"
     storage.mkdir(exist_ok=True)
-    compose = ["docker", "compose", "-p", args.compose_project]
-    for compose_file in args.compose_file:
-        compose.extend(["-f", compose_file])
     subprocess.run(compose + ["cp", "caddy:/data/.", str(storage)], check=True)
     if not scan_caddy_storage(storage, caddy_digest):
         raise RuntimeError("Caddy storage does not contain the private key for its served certificate")

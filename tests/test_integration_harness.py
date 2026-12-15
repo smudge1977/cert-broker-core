@@ -3,8 +3,11 @@
 import os
 from pathlib import Path
 import subprocess
+from types import SimpleNamespace
 
 import pytest
+
+from integration import verify
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,3 +81,18 @@ fi
         assert paths == ["integration/compose.yaml"] + (
             ["integration/compose.pebble.yaml"] if issuer == "pebble" else []
         )
+
+
+def test_dehydrated_key_digest_is_calculated_inside_client(monkeypatch):
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append((command, kwargs))
+        return SimpleNamespace(stdout="public-key-digest\n")
+
+    monkeypatch.setattr(verify.subprocess, "run", run)
+    assert verify.dehydrated_key_digest(["docker", "compose"]) == "public-key-digest"
+    command, kwargs = calls[0]
+    assert command[:7] == ["docker", "compose", "exec", "-T", "dehydrated", "/opt/cert-broker-venv/bin/python", "-c"]
+    assert "/run/dehydrated/site.key" in command[7]
+    assert kwargs == {"check": True, "capture_output": True, "text": True}
