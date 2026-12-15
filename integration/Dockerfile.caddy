@@ -1,0 +1,7 @@
+FROM caddy:2.11.9-builder AS builder
+
+RUN xcaddy build v2.11.9 \
+    --with github.com/smudge1977/cert-broker-caddy@v0.1.1
+
+FROM caddy:2.11.9
+COPY --from=builder /usr/bin/caddy /usr/bin/caddy

@@ -1,0 +1,43 @@
+name: Cross-client integration
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: ${{ matrix.issuer }} end-to-end
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        issuer: [local-ca, pebble]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install verifier dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Check Docker and Compose prerequisites
+        run: integration/test-integration.sh --check
+      - name: Run broker, Caddy, and Dehydrated integration
+        env:
+          INTEGRATION_ARTIFACTS_DIR: ${{ runner.temp }}/cert-broker-integration-artifacts
+        run: integration/test-integration.sh --run --issuer "${{ matrix.issuer }}"
+      - name: Upload diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-diagnostics-${{ matrix.issuer }}
+          path: ${{ runner.temp }}/cert-broker-integration-artifacts/
+          if-no-files-found: ignore
+          retention-days: 7

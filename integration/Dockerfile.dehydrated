@@ -1,0 +1,7 @@
+FROM nginx:1.27.5-alpine
+
+RUN apk add --no-cache ca-certificates git openssl py3-pip python3 \
+    && python3 -m venv /opt/cert-broker-venv
+ENV PATH="/opt/cert-broker-venv/bin:$PATH"
+RUN pip install --no-cache-dir \
+    'cert-broker-dehydrated @ git+https://github.com/smudge1977/cert-broker-dehydrated.git@v0.1.0'

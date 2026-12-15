@@ -1,0 +1,42 @@
+services:
+  broker:
+    environment:
+      CERT_SOURCE: route53
+      ACME_DIRECTORY_URL: https://pebble:14000/dir
+      ACME_CONTACT_EMAIL: integration@example.invalid
+      REQUESTS_CA_BUNDLE: /run/integration/pebble-server-ca.crt
+      PYTHONPATH: /integration-support
+      INTEGRATION_CHALLTESTSRV_URL: http://challtestsrv:8055
+    command: ["-m", "broker_entrypoint"]
+    volumes:
+      - ./support:/integration-support:ro
+      - ${INTEGRATION_DIR}/broker-root.crt:/run/integration/pebble-server-ca.crt:ro
+      - ${INTEGRATION_DIR}/pebble-server.crt:/run/integration/pebble-server.crt:ro
+      - ${INTEGRATION_DIR}/pebble-server.key:/run/integration/pebble-server.key:ro
+      - ${INTEGRATION_DIR}/pebble-config.json:/run/integration/pebble-config.json:ro
+    depends_on:
+      pebble:
+        condition: service_started
+      challtestsrv:
+        condition: service_started
+
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:v2.10.1
+    command:
+      - -config
+      - /run/integration/pebble-config.json
+      - -dnsserver
+      - challtestsrv:8053
+    environment:
+      PEBBLE_VA_NOSLEEP: "1"
+    volumes:
+      - ${INTEGRATION_DIR}/pebble-config.json:/run/integration/pebble-config.json:ro
+      - ${INTEGRATION_DIR}/pebble-server.crt:/run/integration/pebble-server.crt:ro
+      - ${INTEGRATION_DIR}/pebble-server.key:/run/integration/pebble-server.key:ro
+    ports:
+      - "127.0.0.1:15000:15000"
+
+  challtestsrv:
+    image: ghcr.io/letsencrypt/pebble-challtestsrv:v2.10.1
+    ports:
+      - "127.0.0.1:8055:8055"

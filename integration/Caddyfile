@@ -1,0 +1,16 @@
+{
+	admin off
+	auto_https disable_redirects
+}
+
+caddy.integration.test {
+	tls {
+		issuer cert_broker {
+			broker_url https://broker.integration.test:8443/renew
+			login_pem /run/caddy/login.pem
+			server_ca /run/caddy/broker-root.crt
+			timeout 5m
+		}
+	}
+	respond "caddy-integration-ok" 200
+}
