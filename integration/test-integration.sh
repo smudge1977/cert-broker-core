@@ -83,7 +83,7 @@ fi
 
 check_prerequisites
 
-run_stack() {
+run_stack() (
     local issuer="$1"
     local project="cert-broker-it-${issuer//-/_}-$$"
     local runtime
@@ -186,9 +186,7 @@ run_stack() {
     verify_stack "$issuer" "$runtime/after-restart.json" --expect-stable-from "$runtime/renewed.json"
 
     echo "${issuer} integration test passed"
-    trap - EXIT
-    cleanup
-}
+)
 
 create_test_ca() {
     local runtime="$1"
@@ -267,6 +265,7 @@ verify_stack() {
     verify_args+=("$@")
     local compose_file
     for compose_file in "${compose_files[@]}"; do
+        [[ "$compose_file" == "-f" ]] && continue
         verify_args+=(--compose-file "$compose_file")
     done
     python3 integration/verify.py "${verify_args[@]}"

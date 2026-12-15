@@ -21,7 +21,7 @@ services:
         condition: service_started
 
   pebble:
-    image: ghcr.io/letsencrypt/pebble:v2.10.1
+    image: ghcr.io/letsencrypt/pebble:2.10.1
     command:
       - -config
       - /run/integration/pebble-config.json
@@ -37,6 +37,6 @@ services:
       - "127.0.0.1:15000:15000"
 
   challtestsrv:
-    image: ghcr.io/letsencrypt/pebble-challtestsrv:v2.10.1
+    image: ghcr.io/letsencrypt/pebble-challtestsrv:2.10.1
     ports:
       - "127.0.0.1:8055:8055"
