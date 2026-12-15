@@ -1,0 +1,84 @@
+services:
+  broker:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: cert-broker-core:integration
+    environment:
+      BROKER_DOMAIN: integration.test
+      BROKER_HOSTNAME: broker.integration.test
+      CERT_SOURCE: local_ca
+      DATA_DIR: /data
+      SERVER_CERT_FILE: /run/integration/broker-server.crt
+      SERVER_KEY_FILE: /run/integration/broker-server.key
+      LISTEN_PORT: "8443"
+    volumes:
+      - broker-data:/data
+      - ${INTEGRATION_DIR}/broker-server.crt:/run/integration/broker-server.crt:ro
+      - ${INTEGRATION_DIR}/broker-server.key:/run/integration/broker-server.key:ro
+    expose:
+      - "8443"
+    healthcheck:
+      test: ["CMD", "/venv/bin/python", "-m", "cert_broker.probe"]
+      interval: 2s
+      timeout: 2s
+      start_period: 5s
+      retries: 30
+    networks:
+      default:
+        aliases:
+          - broker.integration.test
+
+  caddy:
+    build:
+      context: .
+      dockerfile: Dockerfile.caddy
+    image: cert-broker-caddy:integration
+    environment:
+      NO_PROXY: broker.integration.test,pebble,localhost,127.0.0.1
+    depends_on:
+      broker:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${INTEGRATION_DIR}/caddy:/run/caddy:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  dehydrated:
+    build:
+      context: .
+      dockerfile: Dockerfile.dehydrated
+    image: cert-broker-dehydrated:integration
+    depends_on:
+      broker:
+        condition: service_healthy
+    command:
+      - sh
+      - -ec
+      - |
+        if [ ! -s /run/dehydrated/site.key ]; then
+          openssl req -new -newkey rsa:2048 -nodes \
+            -keyout /run/dehydrated/site.key \
+            -out /run/dehydrated/site.csr \
+            -subj "/CN=dehydrated.integration.test" \
+            -addext "subjectAltName=DNS:dehydrated.integration.test"
+          openssl x509 -req -in /run/dehydrated/site.csr \
+            -signkey /run/dehydrated/site.key -copy_extensions copy \
+            -days 1 -out /run/dehydrated/fullchain.pem
+          chmod 600 /run/dehydrated/site.key
+        fi
+        exec nginx -g 'daemon off;'
+    ports:
+      - "127.0.0.1:18444:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${INTEGRATION_DIR}/dehydrated:/run/dehydrated
+      - ${INTEGRATION_DIR}/broker-root.crt:/run/broker-trust/root.crt:ro
+
+volumes:
+  broker-data:
+  caddy-data:
+  caddy-config:
