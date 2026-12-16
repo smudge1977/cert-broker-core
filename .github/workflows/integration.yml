@@ -29,7 +29,7 @@ jobs:
         run: python -m pip install -r requirements-dev.txt
       - name: Check Docker and Compose prerequisites
         run: integration/test-integration.sh --check
-      - name: Run broker, Caddy, and Dehydrated integration
+      - name: Run broker, Caddy, and standalone client integration
         env:
           INTEGRATION_ARTIFACTS_DIR: ${{ runner.temp }}/cert-broker-integration-artifacts
         run: integration/test-integration.sh --run --issuer "${{ matrix.issuer }}"

@@ -11,7 +11,7 @@ Usage:
   integration/test-integration.sh --run [--issuer local-ca|pebble|both] [--keep]
 
 --check verifies local tools and Compose syntax without starting containers.
---run executes the real broker -> Caddy and Dehydrated/nginx certificate flow.
+--run executes the real broker -> Caddy and standalone CSR client/nginx certificate flow.
 --issuer selects the broker issuer; both runs isolated local-CA and Pebble stacks.
 --keep retains temporary credentials and data for local debugging (never use in CI).
 EOF
@@ -158,17 +158,17 @@ run_stack() (
             > "$runtime/site-root.crt"
     fi
 
-    echo "starting Caddy and the Dehydrated/nginx target"
+    echo "starting Caddy and the standalone CSR client/nginx target"
     compose up -d --build caddy dehydrated
 
-    echo "requesting and safely deploying the Dehydrated certificate"
+    echo "requesting and safely deploying the standalone client certificate"
     request_dehydrated_certificate /run/dehydrated/first.fullchain.pem
     deploy_dehydrated_certificate /run/dehydrated/first.fullchain.pem
 
     echo "verifying certificates actually served by both clients"
     verify_stack "$issuer" "$runtime/initial.json"
 
-    echo "exercising Dehydrated re-issuance and certificate replacement"
+    echo "exercising standalone client re-issuance and certificate replacement"
     request_dehydrated_certificate /run/dehydrated/renewal.fullchain.pem
     deploy_dehydrated_certificate /run/dehydrated/renewal.fullchain.pem
     verify_stack "$issuer" "$runtime/renewed.json" --expect-renewal-from "$runtime/initial.json"

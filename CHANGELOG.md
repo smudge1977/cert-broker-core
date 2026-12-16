@@ -16,7 +16,7 @@
 - Add release policy and rollback documentation.
 - Reorganize detailed API and architecture documentation under `docs/`.
 - Add a container quick start and example environment file.
-- Cross-link the Caddy and dehydrated client integrations.
+- Cross-link the Caddy issuer and standalone CSR client (then named cert-broker-dehydrated).
 
 ## 1.0.0 - 2026-12-07
 
