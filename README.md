@@ -23,13 +23,13 @@ A containerized certificate broker that keeps ACME and DNS credentials at a trus
 - **Credential boundary:** ACME and cloud/DNS API credentials exist only at the broker.
 - **Authorization:** login subtree by default, with optional controlled regex policies.
 - **Issuers:** ACME DNS-01 through Route 53 and optional local private CA.
-- **Clients:** Caddy is maintained in [cert-broker-caddy](https://github.com/smudge1977/cert-broker-caddy), and Dehydrated-compatible acquisition/deployment is maintained in [cert-broker-dehydrated](https://github.com/smudge1977/cert-broker-dehydrated).
+- **Clients:** The Caddy issuer is maintained in [cert-broker-caddy](https://github.com/smudge1977/cert-broker-caddy); the standalone CSR client and nginx deployment helper are maintained in [cert-broker-client](https://github.com/smudge1977/cert-broker-client).
 
 ## Why no Certbot plugin?
 
 Certbot's [authenticator and installer plugins](https://eff-certbot.readthedocs.io/en/stable/using.html#getting-certificates-and-choosing-plugins) operate within its ACME issuance and installation workflow. Cert-broker instead owns the ACME order and DNS challenge; clients submit a CSR to the broker over mTLS. An authenticator alone would not replace Certbot's ACME workflow, and an installer alone would not obtain a certificate from the broker.
 
-There is currently no broker-backed Certbot plugin: the [Caddy issuer](https://github.com/smudge1977/cert-broker-caddy) and [Dehydrated-compatible CSR client](https://github.com/smudge1977/cert-broker-dehydrated) address the current client workflows without maintaining another integration. This is a scope and design choice, not a claim that Certbot is insecure or that integration would be impossible.
+There is currently no broker-backed Certbot plugin. The [Caddy issuer](https://github.com/smudge1977/cert-broker-caddy) uses Caddy's certificate lifecycle, while [cert-broker-client](https://github.com/smudge1977/cert-broker-client) provides one-shot CSR submission and an nginx deployment helper; it requires separate key and CSR generation, scheduling and deployment orchestration. It is not a Dehydrated plugin. This is a scope and design choice, not a claim that Certbot is insecure or that integration would be impossible.
 
 ## Documentation
 
@@ -69,7 +69,7 @@ docker build -t cert-broker-core:local .
 
 ## Cross-client integration test
 
-GitHub Actions runs the broker with both supported issuer paths and verifies certificates served by Caddy and nginx after the Dehydrated-compatible client deploys them. The same test can be run locally on an Ubuntu host with Docker Compose:
+GitHub Actions runs the broker with both supported issuer paths and verifies certificates served by Caddy and nginx after the standalone CSR client deploys them. The harness currently pins the client's original `v0.1.0` release, whose package and command use the former `cert-broker-dehydrated` name; the renamed client has not yet been released. The test does not run Dehydrated or exercise automatic expiry-driven renewal. The same test can be run locally on an Ubuntu host with Docker Compose:
 
 ```sh
 python3 -m pip install -r requirements-dev.txt
