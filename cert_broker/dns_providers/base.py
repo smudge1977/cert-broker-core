@@ -1,4 +1,5 @@
 """DNS provider abstraction for the ACME DNS-01 challenge."""
+
 from abc import ABC, abstractmethod
 
 

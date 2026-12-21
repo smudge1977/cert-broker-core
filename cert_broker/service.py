@@ -3,6 +3,7 @@
 The broker issues certificates for the authenticated client's CSR; the client keeps its
 private key local.
 """
+
 import datetime
 import json
 import uuid
@@ -48,7 +49,9 @@ class Broker:
         self._acme = acme
         self.metrics = BrokerMetrics()
         self.client_ca_path = registry.ca_cert_path
-        self.server_cert_path = config.server_cert_file or config.data_dir / "tls" / "server.fullchain.pem"
+        self.server_cert_path = (
+            config.server_cert_file or config.data_dir / "tls" / "server.fullchain.pem"
+        )
 
     def renew(self, client_cert_der: bytes | None, body: bytes) -> tuple[int, dict]:
         request_id = uuid.uuid4().hex
@@ -90,7 +93,11 @@ class Broker:
         )
         if denied:
             self.metrics.observe_authorization(False)
-            policy = "controlled regex policy" if site_id in (self._config.controlled_login_policies or {}) else site_base
+            policy = (
+                "controlled regex policy"
+                if site_id in (self._config.controlled_login_policies or {})
+                else site_base
+            )
             log.error(f"site={site_id} requested denied names under {policy}: {denied}")
             return observe(
                 403,
@@ -102,7 +109,9 @@ class Broker:
         log.audit(f"site={site_id} issuing for names={names}")
         issuance_started = monotonic()
         try:
-            fullchain_pem = self._acme.issue(csr.public_bytes(serialization.Encoding.DER), names, log)
+            fullchain_pem = self._acme.issue(
+                csr.public_bytes(serialization.Encoding.DER), names, log
+            )
         except Exception as exc:
             self.metrics.observe_issuance(False, monotonic() - issuance_started)
             log.error(f"site={site_id} issuance failed: {exc}")
@@ -112,9 +121,16 @@ class Broker:
         self._store(site_id, fullchain_pem)
         payload = cert_payload(fullchain_pem)
         log.audit(f"site={site_id} issued names={names} not_after={payload['not_after']}")
-        return observe(200, "issued", {"type": "certificate", "site_id": site_id, "names": names, **payload})
+        return observe(
+            200,
+            "issued",
+            {"type": "certificate", "site_id": site_id, "names": names, **payload},
+        )
 
     def _store(self, site_id: str, fullchain_pem: str) -> None:
         site_dir: Path = self._config.data_dir / "certs" / site_id
         atomic_write(site_dir / "fullchain.pem", fullchain_pem)
-        atomic_write(site_dir / "issued-at.txt", datetime.datetime.now(datetime.timezone.utc).isoformat())
+        atomic_write(
+            site_dir / "issued-at.txt",
+            datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        )

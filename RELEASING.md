@@ -12,6 +12,14 @@ Releases follow semantic versioning. `v1.x` is the stable API line. Patch releas
 - The release is reviewed for dependency, secret, and prohibited-reference regressions.
 - The repository and package visibility are appropriate for the intended audience.
 
+## Dry run
+
+Before creating a release tag, run the **Release container** workflow manually on
+the intended commit. Its manual-dispatch path runs the tests and builds both
+release platforms without registry credentials, publication, or attestations.
+Inspect the workflow result and fix any failures before tagging. This dry run
+does not validate publication, registry permissions, or attestations.
+
 ## Release steps
 
 1. Update `CHANGELOG.md` for the release version.
@@ -30,13 +38,36 @@ Releases follow semantic versioning. `v1.x` is the stable API line. Patch releas
    ```
 
 5. Create or verify the GitHub Release associated with the tag.
-6. Record the resulting image digest and pin deployments to that digest where possible.
+6. Record the resulting image digest and require consumers to pin and verify that
+   digest before deployment. An actual deployment consumer has not yet been
+   identified, so this verification remains outstanding.
 
 The workflow publishes `VERSION`, `vVERSION`, and `latest` tags. Version tags and digests are deployment artifacts; `latest` is convenience only.
 
 ## Rollback
 
-Deployments should retain the previous immutable digest. Roll back by repinning the previous digest; do not retag an already-published version. If a release is unsafe, remove or mark its GitHub Release and package version as appropriate, issue a fixed patch release, and document the incident.
+The `project-admins` role owns incident response, release rollback, and
+communication to affected operators. Retain the previous verified immutable
+digest and roll back by repinning it; do not retag an already-published version.
+If an image or credential may be compromised, contain access, revoke and rotate
+affected credentials, assess exposed deployments, and privately coordinate
+remediation with affected operators. Mark an unsafe release or package version
+as appropriate, publish a fixed release, and document the incident without
+disclosing credentials. Escalate unresolved incidents to `project-admins`.
+
+## Image provenance
+
+Verify the GitHub provenance attestation against the exact digest before deploying:
+
+```sh
+gh attestation verify oci://ghcr.io/smudge1977/cert-broker-core@sha256:DIGEST \
+  --repo smudge1977/cert-broker-core
+```
+
+Replace `DIGEST` with the published digest; use that same digest in the deployment.
+The image build emits an SBOM, but an independently verified consumer procedure
+for it is still required. A mutable tag such as `latest` does not replace digest
+pinning.
 
 ## Package access
 

@@ -1,4 +1,5 @@
 """Real TLS round trip: mTLS handshake against the in-process server."""
+
 import http.client
 import json
 import ssl
@@ -7,7 +8,12 @@ from dataclasses import replace
 
 import pytest
 
-from cert_broker.server import BrokerHTTPServer, ServerCert, StatusHTTPServer, build_ssl_context
+from cert_broker.server import (
+    BrokerHTTPServer,
+    ServerCert,
+    StatusHTTPServer,
+    build_ssl_context,
+)
 from cert_broker.probe import main as probe_main
 from cert_broker.service import Broker
 from tests.conftest import DOMAIN, key_pem, make_csr_pem, make_fullchain_pem, new_key
@@ -27,7 +33,9 @@ def running_server(route53_config, registry, tmp_path):
     (tls_dir / "server.key").write_text(key_pem(key))
     server_cert = ServerCert(route53_config, issuer=FakeAcmeIssuer())
     ctx = build_ssl_context(server_cert, registry)
-    httpd = BrokerHTTPServer(("127.0.0.1", 0), Broker(route53_config, registry, acme=FakeAcmeIssuer()), ctx)
+    httpd = BrokerHTTPServer(
+        ("127.0.0.1", 0), Broker(route53_config, registry, acme=FakeAcmeIssuer()), ctx
+    )
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
     yield httpd.server_address[1]
@@ -49,7 +57,9 @@ def test_mtls_round_trip_csr_issuance(running_server, registry, tmp_path):
     login = tmp_path / "site1.pem"
     login.write_text(key + cert_pem)
 
-    conn = http.client.HTTPSConnection("127.0.0.1", running_server, context=_client_ctx(login), timeout=10)
+    conn = http.client.HTTPSConnection(
+        "127.0.0.1", running_server, context=_client_ctx(login), timeout=10
+    )
     body = json.dumps({"csr_pem": make_csr_pem(f"site1.{DOMAIN}").decode()})
     conn.request("POST", "/renew", body=body, headers={"Content-Type": "application/json"})
     resp = conn.getresponse()
@@ -61,7 +71,9 @@ def test_mtls_round_trip_csr_issuance(running_server, registry, tmp_path):
 
 
 def test_no_client_cert_fails_handshake(running_server):
-    conn = http.client.HTTPSConnection("127.0.0.1", running_server, context=_client_ctx(), timeout=10)
+    conn = http.client.HTTPSConnection(
+        "127.0.0.1", running_server, context=_client_ctx(), timeout=10
+    )
     with pytest.raises((ssl.SSLError, ConnectionError, http.client.RemoteDisconnected)):
         conn.request("POST", "/renew", body=b"{}")
         conn.getresponse()
@@ -72,7 +84,9 @@ def test_unknown_path_is_404(running_server, registry, tmp_path):
     login = tmp_path / "site1.pem"
     login.write_text(key + cert_pem)
 
-    conn = http.client.HTTPSConnection("127.0.0.1", running_server, context=_client_ctx(login), timeout=10)
+    conn = http.client.HTTPSConnection(
+        "127.0.0.1", running_server, context=_client_ctx(login), timeout=10
+    )
     conn.request("POST", "/other", body=b"{}")
     assert conn.getresponse().status == 404
 
@@ -96,7 +110,9 @@ def test_health_endpoint_is_available_over_mtls(running_server, registry, tmp_pa
     cert_pem, key = registry.add("site1")
     login = tmp_path / "health.pem"
     login.write_text(key + cert_pem)
-    conn = http.client.HTTPSConnection("127.0.0.1", running_server, context=_client_ctx(login), timeout=10)
+    conn = http.client.HTTPSConnection(
+        "127.0.0.1", running_server, context=_client_ctx(login), timeout=10
+    )
 
     conn.request("GET", "/healthz")
     resp = conn.getresponse()
@@ -110,7 +126,9 @@ def test_readiness_reports_not_ready_when_local_ca_missing(running_server, regis
     login = tmp_path / "ready.pem"
     login.write_text(key + cert_pem)
     registry.ca_cert_path.unlink()
-    conn = http.client.HTTPSConnection("127.0.0.1", running_server, context=_client_ctx(login), timeout=10)
+    conn = http.client.HTTPSConnection(
+        "127.0.0.1", running_server, context=_client_ctx(login), timeout=10
+    )
 
     conn.request("GET", "/readyz")
     resp = conn.getresponse()
@@ -149,7 +167,9 @@ def test_metrics_are_low_cardinality_and_include_renewal_result(running_server, 
 
 
 def test_operational_endpoints_still_require_client_certificate(running_server):
-    conn = http.client.HTTPSConnection("127.0.0.1", running_server, context=_client_ctx(), timeout=10)
+    conn = http.client.HTTPSConnection(
+        "127.0.0.1", running_server, context=_client_ctx(), timeout=10
+    )
 
     with pytest.raises((ssl.SSLError, ConnectionError, http.client.RemoteDisconnected)):
         conn.request("GET", "/metrics")

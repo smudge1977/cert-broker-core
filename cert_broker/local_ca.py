@@ -1,4 +1,5 @@
 """Issue site certificates from a persistent, instance-local CA."""
+
 import datetime
 import re
 import threading
@@ -31,7 +32,9 @@ class LocalCaIssuer:
         if not self.ca_cert_path.exists():
             key = ec.generate_private_key(ec.SECP256R1())
             now = datetime.datetime.now(datetime.timezone.utc)
-            subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Cert Broker Local Issuing CA")])
+            subject = x509.Name(
+                [x509.NameAttribute(NameOID.COMMON_NAME, "Cert Broker Local Issuing CA")]
+            )
             builder = (
                 x509.CertificateBuilder()
                 .subject_name(subject)
@@ -76,7 +79,9 @@ class LocalCaIssuer:
             return cert, key
 
         cert = x509.load_pem_x509_certificate(self.ca_cert_path.read_bytes())
-        loaded_key = serialization.load_pem_private_key(self._ca_key_path.read_bytes(), password=None)
+        loaded_key = serialization.load_pem_private_key(
+            self._ca_key_path.read_bytes(), password=None
+        )
         cert_public_key = cert.public_key()
         if not isinstance(loaded_key, ec.EllipticCurvePrivateKey):
             raise RuntimeError("local issuer CA key must be an elliptic-curve private key")
@@ -84,12 +89,18 @@ class LocalCaIssuer:
             raise RuntimeError("local issuer CA certificate must use an elliptic-curve public key")
         key = loaded_key
         if cert_public_key.public_numbers() != key.public_key().public_numbers():
-            raise RuntimeError("local issuer CA certificate and key do not match or use an unsupported key")
+            raise RuntimeError(
+                "local issuer CA certificate and key do not match or use an unsupported key"
+            )
         # A CA created before key identifiers were added is re-issued from the same key,
         # subject and validity, so every leaf it already signed still chains to it.
         upgraded = reissue_ca_with_key_ids(cert, key)
         if upgraded is not None:
-            atomic_write(self.ca_cert_path, upgraded.public_bytes(serialization.Encoding.PEM).decode(), mode=0o644)
+            atomic_write(
+                self.ca_cert_path,
+                upgraded.public_bytes(serialization.Encoding.PEM).decode(),
+                mode=0o644,
+            )
             cert = upgraded
         return cert, key
 
@@ -122,7 +133,10 @@ class LocalCaIssuer:
                 .serial_number(x509.random_serial_number())
                 .not_valid_before(now - datetime.timedelta(minutes=5))
                 .not_valid_after(now + datetime.timedelta(days=90))
-                .add_extension(x509.SubjectAlternativeName([x509.DNSName(name) for name in names]), critical=False)
+                .add_extension(
+                    x509.SubjectAlternativeName([x509.DNSName(name) for name in names]),
+                    critical=False,
+                )
                 .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
                 .add_extension(
                     x509.KeyUsage(
@@ -138,10 +152,16 @@ class LocalCaIssuer:
                     ),
                     critical=True,
                 )
-                .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+                .add_extension(
+                    x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]),
+                    critical=False,
+                )
             )
-            leaf = with_leaf_key_ids(builder, csr.public_key(), ca_cert).sign(ca_key, hashes.SHA256())
+            leaf = with_leaf_key_ids(builder, csr.public_key(), ca_cert).sign(
+                ca_key, hashes.SHA256()
+            )
             log.audit(f"issued locally signed certificate names={names}")
-            return leaf.public_bytes(serialization.Encoding.PEM).decode() + ca_cert.public_bytes(
-                serialization.Encoding.PEM
-            ).decode()
+            return (
+                leaf.public_bytes(serialization.Encoding.PEM).decode()
+                + ca_cert.public_bytes(serialization.Encoding.PEM).decode()
+            )

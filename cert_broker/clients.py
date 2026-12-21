@@ -5,6 +5,7 @@ TLS verifies the chain to the CA; `authenticate` then checks the presented cert 
 *current* one for that site, so `remove` or re-issuing (`add --replace`) revokes old certs
 without a CRL.
 """
+
 import datetime
 import json
 import re
@@ -33,7 +34,9 @@ class ClientRegistryError(ValueError):
 
 def _key_pem(key: ec.EllipticCurvePrivateKey) -> str:
     return key.private_bytes(
-        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
     ).decode()
 
 
@@ -73,9 +76,15 @@ class ClientRegistry:
             .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
             .add_extension(
                 x509.KeyUsage(
-                    digital_signature=False, content_commitment=False, key_encipherment=False,
-                    data_encipherment=False, key_agreement=False, key_cert_sign=True, crl_sign=True,
-                    encipher_only=False, decipher_only=False,
+                    digital_signature=False,
+                    content_commitment=False,
+                    key_encipherment=False,
+                    data_encipherment=False,
+                    key_agreement=False,
+                    key_cert_sign=True,
+                    crl_sign=True,
+                    encipher_only=False,
+                    decipher_only=False,
                 ),
                 critical=True,
             )
@@ -98,12 +107,20 @@ class ClientRegistry:
         return json.loads(self._registry_path.read_text(encoding="utf-8"))
 
     def _save(self, registry: dict[str, dict]) -> None:
-        atomic_write(self._registry_path, json.dumps(registry, indent=2, sort_keys=True), mode=0o600)
+        atomic_write(
+            self._registry_path,
+            json.dumps(registry, indent=2, sort_keys=True),
+            mode=0o600,
+        )
 
-    def add(self, site_id: str, csr_pem: bytes | None = None, replace: bool = False) -> tuple[str, str | None]:
+    def add(
+        self, site_id: str, csr_pem: bytes | None = None, replace: bool = False
+    ) -> tuple[str, str | None]:
         """Issue a client cert for site_id. Returns (cert_pem, key_pem or None if a CSR was given)."""
         if not SITE_ID_RE.match(site_id):
-            raise ClientRegistryError(f"invalid site id {site_id!r} (lowercase letters, digits, '-')")
+            raise ClientRegistryError(
+                f"invalid site id {site_id!r} (lowercase letters, digits, '-')"
+            )
         registry = self.all()
         if site_id in registry and not replace:
             raise ClientRegistryError(f"{site_id} already exists (use --replace to re-issue)")

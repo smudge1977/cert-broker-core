@@ -6,6 +6,7 @@ Identifier. openssl, curl and browsers accept them, so the gap only shows up in
 Python clients. Every certificate the broker builds now carries both, and a CA
 certificate issued before this change is re-issued from its existing key on load.
 """
+
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec

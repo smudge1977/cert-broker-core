@@ -5,6 +5,7 @@
 so broker logs (`docker logs`) and site-script logs (syslog/local) read the same
 way when correlated by OP_ID. Zabbix wiring is a TODO.
 """
+
 import logging
 import sys
 

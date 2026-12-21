@@ -67,13 +67,25 @@ def cert_fingerprint(cert: x509.Certificate) -> str:
 
 def dehydrated_key_digest(compose: list[str]) -> str:
     result = subprocess.run(
-        compose + ["exec", "-T", "dehydrated", "/opt/cert-broker-venv/bin/python", "-c", DEHYDRATED_KEY_DIGEST],
-        check=True, capture_output=True, text=True,
+        compose
+        + [
+            "exec",
+            "-T",
+            "dehydrated",
+            "/opt/cert-broker-venv/bin/python",
+            "-c",
+            DEHYDRATED_KEY_DIGEST,
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
     )
     return result.stdout.strip()
 
 
-def tls_request(host: str, port: int, path: str, ca_file: Path, expected: bytes, timeout: int = 300):
+def tls_request(
+    host: str, port: int, path: str, ca_file: Path, expected: bytes, timeout: int = 300
+):
     context = ssl.create_default_context(cafile=str(ca_file))
     deadline = time.monotonic() + timeout
     last_error = None
@@ -83,9 +95,7 @@ def tls_request(host: str, port: int, path: str, ca_file: Path, expected: bytes,
                 with context.wrap_socket(raw, server_hostname=host) as connection:
                     cert_der = connection.getpeercert(binary_form=True)
                     request = (
-                        f"GET {path} HTTP/1.1\r\n"
-                        f"Host: {host}\r\n"
-                        "Connection: close\r\n\r\n"
+                        f"GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"
                     ).encode()
                     connection.sendall(request)
                     response = bytearray()
@@ -121,7 +131,9 @@ def scan_caddy_storage(directory: Path, expected_digest: str) -> bool:
         except (OSError, ValueError, TypeError):
             continue
         if spki_digest(key.public_key()) == expected_digest:
-            print(f"Caddy storage retains the key for its served certificate ({path.relative_to(directory)})")
+            print(
+                f"Caddy storage retains the key for its served certificate ({path.relative_to(directory)})"
+            )
             return True
     return False
 
@@ -142,16 +154,20 @@ def main() -> None:
         "caddy.integration.test", 18443, "/", args.site_root, b"caddy-integration-ok"
     )
     dehydrated_cert = tls_request(
-        "dehydrated.integration.test", 18444, "/health", args.site_root, b"nginx-integration-ok"
+        "dehydrated.integration.test",
+        18444,
+        "/health",
+        args.site_root,
+        b"nginx-integration-ok",
     )
     caddy_pem = args.runtime / "caddy-served.pem"
     dehydrated_pem = args.runtime / "dehydrated-served.pem"
     caddy_pem.write_bytes(caddy_cert.public_bytes(serialization.Encoding.PEM))
     dehydrated_pem.write_bytes(dehydrated_cert.public_bytes(serialization.Encoding.PEM))
 
-    caddy_names = caddy_cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value.get_values_for_type(
-        x509.DNSName
-    )
+    caddy_names = caddy_cert.extensions.get_extension_for_class(
+        x509.SubjectAlternativeName
+    ).value.get_values_for_type(x509.DNSName)
     dehydrated_names = dehydrated_cert.extensions.get_extension_for_class(
         x509.SubjectAlternativeName
     ).value.get_values_for_type(x509.DNSName)
@@ -166,7 +182,9 @@ def main() -> None:
     caddy_digest = spki_digest(caddy_cert.public_key())
     dehydrated_digest = spki_digest(dehydrated_cert.public_key())
     if dehydrated_key_digest(compose) != dehydrated_digest:
-        raise RuntimeError("nginx served certificate does not match the Dehydrated-side private key")
+        raise RuntimeError(
+            "nginx served certificate does not match the Dehydrated-side private key"
+        )
 
     fingerprints = {
         "caddy": cert_fingerprint(caddy_cert),
@@ -187,7 +205,9 @@ def main() -> None:
     storage.mkdir(exist_ok=True)
     subprocess.run(compose + ["cp", "caddy:/data/.", str(storage)], check=True)
     if not scan_caddy_storage(storage, caddy_digest):
-        raise RuntimeError("Caddy storage does not contain the private key for its served certificate")
+        raise RuntimeError(
+            "Caddy storage does not contain the private key for its served certificate"
+        )
 
     subprocess.run(
         compose

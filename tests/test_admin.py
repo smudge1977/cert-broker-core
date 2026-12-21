@@ -35,7 +35,9 @@ def test_get_client_ca_yaml(admin_env, capsys):
 
     output = capsys.readouterr()
     ca_pem = admin_env.ca_cert_path.read_text()
-    assert output.out == "client_ca_pem: |\n" + "".join(f"  {line}\n" for line in ca_pem.splitlines())
+    assert output.out == "client_ca_pem: |\n" + "".join(
+        f"  {line}\n" for line in ca_pem.splitlines()
+    )
     assert output.err == ""
     assert "PRIVATE KEY" not in output.out
 
@@ -53,8 +55,14 @@ def test_site_config_exports_distinct_ca_material_and_metadata(admin_env, capsys
     assert output.err == ""
     assert 'site_id: "lab123"' in output.out
     assert 'broker_url: "https://ca-broker.example.com/renew"' in output.out
-    assert "issuer_ca_pem: |\n" + "".join(f"  {line}\n" for line in issuer_pem.splitlines()) in output.out
-    assert "client_ca_pem: |\n" + "".join(f"  {line}\n" for line in client_pem.splitlines()) in output.out
+    assert (
+        "issuer_ca_pem: |\n" + "".join(f"  {line}\n" for line in issuer_pem.splitlines())
+        in output.out
+    )
+    assert (
+        "client_ca_pem: |\n" + "".join(f"  {line}\n" for line in client_pem.splitlines())
+        in output.out
+    )
     assert f"# Subject: {issuer_cert.subject.rfc4514_string()}" in output.out
     assert f"# SHA-256: {issuer_cert.fingerprint(hashes.SHA256()).hex(':').upper()}" in output.out
     assert f"# Subject: {client_cert.subject.rfc4514_string()}" in output.out
@@ -63,7 +71,9 @@ def test_site_config_exports_distinct_ca_material_and_metadata(admin_env, capsys
     assert "PRIVATE KEY" not in output.out
 
 
-def test_route53_site_config_does_not_claim_a_private_issuer(admin_env, monkeypatch, capsys, tmp_path):
+def test_route53_site_config_does_not_claim_a_private_issuer(
+    admin_env, monkeypatch, capsys, tmp_path
+):
     monkeypatch.setenv("CERT_SOURCE", "route53")
     monkeypatch.setenv("ACME_DIRECTORY_URL", "https://acme.test/directory")
     monkeypatch.setenv("ACME_CONTACT_EMAIL", "admin@example.com")
@@ -83,7 +93,16 @@ def test_root_help_lists_all_commands_and_options(capsys):
 
     assert exc_info.value.code == 0
     output = capsys.readouterr().out
-    for entry in ("add-client", "remove-client", "list-clients", "get-client-ca", "site-config", "--csr FILE", "--replace", "--format {pem,yaml}"):
+    for entry in (
+        "add-client",
+        "remove-client",
+        "list-clients",
+        "get-client-ca",
+        "site-config",
+        "--csr FILE",
+        "--replace",
+        "--format {pem,yaml}",
+    ):
         assert entry in output
 
 

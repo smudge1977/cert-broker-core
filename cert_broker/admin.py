@@ -13,6 +13,7 @@ Controlled logins may override that scope with patterns from CONTROLLED_LOGIN_PO
 Without --csr, stdout is the new private key followed by the cert (a single PEM that
 `curl --cert` accepts). With --csr, stdout is just the cert and the key never leaves the site.
 """
+
 import argparse
 import json
 import sys
@@ -23,7 +24,13 @@ from cryptography.hazmat.primitives import hashes
 from .clients import SITE_ID_RE, ClientRegistry, ClientRegistryError
 from .config import Config
 
-_ADMIN_COMMANDS = {"add-client", "remove-client", "list-clients", "get-client-ca", "site-config"}
+_ADMIN_COMMANDS = {
+    "add-client",
+    "remove-client",
+    "list-clients",
+    "get-client-ca",
+    "site-config",
+}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -47,15 +54,27 @@ def main(argv: list[str] | None = None) -> int:
     add = sub.add_parser("add-client", help="issue a client login (mTLS cert)")
     add.add_argument("site_id")
     add.add_argument("--csr", help="sign this CSR file ('-' for stdin) instead of generating a key")
-    add.add_argument("--replace", action="store_true", help="re-issue; the previous cert stops working")
+    add.add_argument(
+        "--replace",
+        action="store_true",
+        help="re-issue; the previous cert stops working",
+    )
 
     rm = sub.add_parser("remove-client", help="revoke a client login")
     rm.add_argument("site_id")
 
     sub.add_parser("list-clients")
 
-    ca = sub.add_parser("get-client-ca", help="export the public CA certificate that signs client logins")
-    ca.add_argument("--format", choices=("pem", "yaml"), default="pem", help="output format (default: pem)")
+    ca = sub.add_parser(
+        "get-client-ca",
+        help="export the public CA certificate that signs client logins",
+    )
+    ca.add_argument(
+        "--format",
+        choices=("pem", "yaml"),
+        default="pem",
+        help="output format (default: pem)",
+    )
 
     site_config = sub.add_parser(
         "site-config",
@@ -84,7 +103,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "site-config":
         if not SITE_ID_RE.fullmatch(args.site_id):
-            print("error: site id must contain lowercase letters, digits, or hyphens", file=sys.stderr)
+            print(
+                "error: site id must contain lowercase letters, digits, or hyphens",
+                file=sys.stderr,
+            )
             return 1
 
         try:
@@ -113,12 +135,18 @@ def main(argv: list[str] | None = None) -> int:
         if issuer_ca is not None and issuer_ca_pem is not None:
             sys.stdout.write("# Service-certificate issuer CA\n")
             sys.stdout.write(f"# Subject: {issuer_ca.subject.rfc4514_string()}\n")
-            sys.stdout.write(f"# SHA-256: {issuer_ca.fingerprint(hashes.SHA256()).hex(':').upper()}\n")
+            sys.stdout.write(
+                f"# SHA-256: {issuer_ca.fingerprint(hashes.SHA256()).hex(':').upper()}\n"
+            )
             write_pem_field("issuer_ca_pem", issuer_ca_pem)
         else:
-            sys.stdout.write("# Service certificates use the configured public ACME issuer; no private issuer CA to export.\n")
+            sys.stdout.write(
+                "# Service certificates use the configured public ACME issuer; no private issuer CA to export.\n"
+            )
 
-        sys.stdout.write("# mTLS client-login CA; not the service-certificate issuer or HTTPS server trust.\n")
+        sys.stdout.write(
+            "# mTLS client-login CA; not the service-certificate issuer or HTTPS server trust.\n"
+        )
         sys.stdout.write(f"# Subject: {client_ca.subject.rfc4514_string()}\n")
         sys.stdout.write(f"# SHA-256: {client_ca.fingerprint(hashes.SHA256()).hex(':').upper()}\n")
         write_pem_field("client_ca_pem", client_ca_pem)
@@ -140,7 +168,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "add-client" and args.site_id in _ADMIN_COMMANDS:
-        print(f"error: {args.site_id!r} is a broker-admin command name and cannot be used as a site id", file=sys.stderr)
+        print(
+            f"error: {args.site_id!r} is a broker-admin command name and cannot be used as a site id",
+            file=sys.stderr,
+        )
         return 2
 
     registry.ensure_ca()
@@ -172,7 +203,10 @@ def main(argv: list[str] | None = None) -> int:
     sys.stdout.write((key_pem or "") + cert_pem)
     patterns = (config.controlled_login_policies or {}).get(args.site_id)
     if patterns is None:
-        print(f"issued login for {args.site_id} (names: {args.site_id}.{config.domain} and below)", file=sys.stderr)
+        print(
+            f"issued login for {args.site_id} (names: {args.site_id}.{config.domain} and below)",
+            file=sys.stderr,
+        )
     else:
         print(
             f"issued controlled login for {args.site_id} (regex patterns: {json.dumps(patterns)})",
