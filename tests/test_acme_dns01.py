@@ -99,7 +99,10 @@ def test_issuer_persists_and_reuses_account_url(tmp_path, monkeypatch):
 
     monkeypatch.setattr(issuers, "AcmeClient", FakeClient)
     acme_issuer = issuers.AcmeIssuer(
-        "https://acme.test/directory", "admin@example.com", tmp_path, dns_factory=lambda: None
+        "https://acme.test/directory",
+        "admin@example.com",
+        tmp_path,
+        dns_factory=lambda: None,
     )
 
     acme_issuer._client()

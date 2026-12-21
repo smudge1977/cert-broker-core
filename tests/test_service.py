@@ -8,7 +8,7 @@ from cert_broker.issuers import AcmeIssuer
 from cert_broker.local_ca import LocalCaIssuer
 from cert_broker.logging_util import OpLogger
 from cert_broker.service import Broker
-from tests.conftest import DOMAIN, client_cert_der, make_csr_pem, make_fullchain_pem
+from tests.conftest import client_cert_der, make_csr_pem, make_fullchain_pem
 
 
 class FakeAcmeIssuer:
@@ -64,7 +64,10 @@ def test_csr_mode_issues_certificate(route53_config, registry, site1):
     acme = FakeAcmeIssuer()
     broker = Broker(route53_config, registry, acme=acme)
 
-    status, resp = broker.renew(site1, body(make_csr_pem("lab181.example.com", sans=["thing.lab181.example.com"])))
+    status, resp = broker.renew(
+        site1,
+        body(make_csr_pem("lab181.example.com", sans=["thing.lab181.example.com"])),
+    )
 
     assert status == 200
     assert resp["type"] == "certificate"
@@ -73,14 +76,16 @@ def test_csr_mode_issues_certificate(route53_config, registry, site1):
     assert resp["certificate_pem"].count("BEGIN CERTIFICATE") == 1
     assert resp["chain_pem"].count("BEGIN CERTIFICATE") == 1
     assert resp["request_id"]
-    assert (route53_config.data_dir / "certs" / "lab181" / "fullchain.pem").read_text() == resp["fullchain_pem"]
+    assert (route53_config.data_dir / "certs" / "lab181" / "fullchain.pem").read_text() == resp[
+        "fullchain_pem"
+    ]
 
 
 def test_local_ca_issuer_uses_existing_renewal_response(route53_config, registry, site1):
     csr = make_csr_pem("lab181.example.com", sans=["thing.lab181.example.com"])
-    status, resp = Broker(route53_config, registry, acme=LocalCaIssuer(route53_config.data_dir)).renew(
-        site1, body(csr)
-    )
+    status, resp = Broker(
+        route53_config, registry, acme=LocalCaIssuer(route53_config.data_dir)
+    ).renew(site1, body(csr))
 
     assert status == 200
     assert resp["type"] == "certificate"
@@ -91,19 +96,29 @@ def test_local_ca_issuer_uses_existing_renewal_response(route53_config, registry
 
 @pytest.mark.parametrize("name", ["thing.lab181.example.com", "a.b.lab181.example.com"])
 def test_csr_mode_allows_names_under_login(route53_config, registry, site1, name):
-    status, resp = Broker(route53_config, registry, acme=FakeAcmeIssuer()).renew(site1, body(make_csr_pem(name)))
+    status, resp = Broker(route53_config, registry, acme=FakeAcmeIssuer()).renew(
+        site1, body(make_csr_pem(name))
+    )
     assert status == 200
     assert resp["names"] == [name]
 
 
 @pytest.mark.parametrize(
     "name",
-    ["other.example.com", "lab1810.example.com", "xlab181.example.com", "lab181.other.example.com",
-    "lab181.example.com.evil.com", "example.com"],
+    [
+        "other.example.com",
+        "lab1810.example.com",
+        "xlab181.example.com",
+        "lab181.other.example.com",
+        "lab181.example.com.evil.com",
+        "example.com",
+    ],
 )
 def test_csr_mode_rejects_names_outside_login(route53_config, registry, site1, name):
     acme = FakeAcmeIssuer()
-    status, resp = Broker(route53_config, registry, acme=acme).renew(site1, body(make_csr_pem(name)))
+    status, resp = Broker(route53_config, registry, acme=acme).renew(
+        site1, body(make_csr_pem(name))
+    )
 
     assert status == 403
     assert acme.calls == []
@@ -202,7 +217,9 @@ def test_acme_issuer_creates_per_name_record_and_skips_valid_authz(tmp_path):
     client = FakeAcmeClient({"a1": "lab181.example.com", "a2": None})
     dns = FakeDns()
 
-    result = _issuer(tmp_path, client, dns).issue(b"csr", ["lab181.example.com", "home.lab181.example.com"], OpLogger("t"))
+    result = _issuer(tmp_path, client, dns).issue(
+        b"csr", ["lab181.example.com", "home.lab181.example.com"], OpLogger("t")
+    )
 
     assert result == "FULLCHAIN"
     assert client.ordered == ["lab181.example.com", "home.lab181.example.com"]
@@ -307,9 +324,7 @@ def test_config_loads_multiple_patterns_per_controlled_login(monkeypatch):
 
     config = Config.from_env()
 
-    assert config.controlled_login_policies == {
-        "lab181": (".*something.*", r".*\.site\..*")
-    }
+    assert config.controlled_login_policies == {"lab181": (".*something.*", r".*\.site\..*")}
 
 
 def test_config_requires_status_listener_on_loopback(monkeypatch):

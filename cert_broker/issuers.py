@@ -1,4 +1,5 @@
 """Issue certificates through ACME DNS-01 using Route 53."""
+
 import threading
 from pathlib import Path
 from typing import Callable, Protocol

@@ -1,4 +1,5 @@
 """Broker configuration from environment variables. One broker instance serves one domain."""
+
 import json
 import os
 from dataclasses import dataclass
@@ -38,7 +39,9 @@ def _controlled_login_policies(raw: str) -> dict[str, tuple[str, ...]]:
         compiled: list[str] = []
         for pattern in patterns:
             if not isinstance(pattern, str) or not pattern:
-                raise ConfigError(f"controlled login {site_id!r} regex patterns must be non-empty strings")
+                raise ConfigError(
+                    f"controlled login {site_id!r} regex patterns must be non-empty strings"
+                )
             if len(pattern) > MAX_NAME_PATTERN_LENGTH:
                 raise ConfigError(f"controlled login {site_id!r} has an overlong regex pattern")
             try:
@@ -110,7 +113,9 @@ class Config:
         if cert_source == "route53":
             _require("ACME_DIRECTORY_URL")
             _require("ACME_CONTACT_EMAIL")
-        if "*" in cfg.hostname or not (cfg.hostname == domain or cfg.hostname.endswith(f".{domain}")):
+        if "*" in cfg.hostname or not (
+            cfg.hostname == domain or cfg.hostname.endswith(f".{domain}")
+        ):
             raise ConfigError(f"BROKER_HOSTNAME {cfg.hostname} is not under {domain}")
         if cfg.status_host not in {"127.0.0.1", "::1", "localhost"}:
             raise ConfigError("STATUS_HOST must remain bound to loopback")

@@ -63,9 +63,29 @@ For local development:
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements-dev.txt
+python -m pip install -r requirements-quality.txt
+pre-commit install
+pre-commit run --all-files
 pytest
 docker build -t cert-broker-core:local .
 ```
+
+The hooks check formatting, Python lint, YAML, workflows, conflict markers,
+sensitive file paths, and staged secrets. Go is required to build the
+secret-scanning and workflow-lint hooks. CI also scans Git history with redacted
+output, audits Python dependencies, lints the production Dockerfile, and scans
+the built image. To reproduce those additional checks locally, install Gitleaks
+8.30.1, Hadolint 2.15.1, Trivy, and Docker, then run:
+
+```sh
+gitleaks git --redact --no-banner --log-level warn
+pip-audit -r requirements-dev.txt
+hadolint Dockerfile
+trivy image --scanners vuln --exit-code 1 cert-broker-core:local
+```
+
+All checks must pass. If a hook reports a sensitive path, inspect staged
+filenames privately; do not copy private material into an issue or log.
 
 ## Cross-client integration test
 

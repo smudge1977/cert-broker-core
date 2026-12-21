@@ -1,4 +1,5 @@
 """Authorization policy for DNS names requested by authenticated logins."""
+
 import regex
 from collections.abc import Mapping, Sequence
 
@@ -33,9 +34,7 @@ def unauthorized_names(
     return [
         name
         for name in names
-        if name in outside_domain or not any(
-            _fullmatch(pattern, name) for pattern in compiled
-        )
+        if name in outside_domain or not any(_fullmatch(pattern, name) for pattern in compiled)
     ]
 
 

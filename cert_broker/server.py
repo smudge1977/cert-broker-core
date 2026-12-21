@@ -1,4 +1,5 @@
 """HTTPS server with mTLS, terminated in-process (no proxy needed)."""
+
 import datetime
 import json
 import logging
@@ -47,7 +48,9 @@ class ServerCert:
     def ensure(self) -> None:
         if self._config.server_cert_file:
             if not (self.cert_file.is_file() and self.key_file.is_file()):
-                raise RuntimeError("configured SERVER_CERT_FILE and SERVER_KEY_FILE must both exist")
+                raise RuntimeError(
+                    "configured SERVER_CERT_FILE and SERVER_KEY_FILE must both exist"
+                )
             return
         if not self._needs_issue():
             return
@@ -56,13 +59,22 @@ class ServerCert:
         key = ec.generate_private_key(ec.SECP256R1())
         csr = (
             x509.CertificateSigningRequestBuilder()
-            .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, self._config.hostname)]))
-            .add_extension(x509.SubjectAlternativeName([x509.DNSName(self._config.hostname)]), critical=False)
+            .subject_name(
+                x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, self._config.hostname)])
+            )
+            .add_extension(
+                x509.SubjectAlternativeName([x509.DNSName(self._config.hostname)]),
+                critical=False,
+            )
             .sign(key, hashes.SHA256())
         )
-        fullchain = self._issuer.issue(csr.public_bytes(serialization.Encoding.DER), [self._config.hostname], log)
+        fullchain = self._issuer.issue(
+            csr.public_bytes(serialization.Encoding.DER), [self._config.hostname], log
+        )
         key_pem = key.private_bytes(
-            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
         ).decode()
         atomic_write(self.key_file, key_pem, mode=0o600)
         atomic_write(self.cert_file, fullchain)
@@ -111,7 +123,9 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(413, {"error": "request body too large"})
             return
         body = self.rfile.read(length)
-        status, payload = self.server.broker.renew(self.connection.getpeercert(binary_form=True), body)
+        status, payload = self.server.broker.renew(
+            self.connection.getpeercert(binary_form=True), body
+        )
         self._send(status, payload)
 
     def do_GET(self) -> None:
@@ -124,7 +138,10 @@ class _Handler(BaseHTTPRequestHandler):
                 self.server.broker.client_ca_path,
                 self.server.server_cert_file,
             )
-            self._send(200 if is_ready else 503, {"status": "ready" if is_ready else "not_ready", "checks": checks})
+            self._send(
+                200 if is_ready else 503,
+                {"status": "ready" if is_ready else "not_ready", "checks": checks},
+            )
             return
         if self.path == "/metrics":
             self._send_bytes(
@@ -142,7 +159,13 @@ class _Handler(BaseHTTPRequestHandler):
 class BrokerHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address: tuple[str, int], broker: Broker, ctx: ssl.SSLContext, server_cert: ServerCert | None = None):
+    def __init__(
+        self,
+        address: tuple[str, int],
+        broker: Broker,
+        ctx: ssl.SSLContext,
+        server_cert: ServerCert | None = None,
+    ):
         super().__init__(address, _Handler)
         self.broker = broker
         self.server_cert_file = server_cert.cert_file if server_cert else broker.server_cert_path
@@ -232,14 +255,26 @@ def main() -> None:
     if not config.server_cert_file:
         threading.Thread(target=_refresh_loop, args=(server_cert, ctx, stop), daemon=True).start()
 
-    httpd = BrokerHTTPServer((config.listen_host, config.listen_port), Broker(config, registry, issuer), ctx, server_cert)
+    httpd = BrokerHTTPServer(
+        (config.listen_host, config.listen_port),
+        Broker(config, registry, issuer),
+        ctx,
+        server_cert,
+    )
     broker = httpd.broker
-    status_httpd = StatusHTTPServer((config.status_host, config.status_port), broker, server_cert.cert_file)
+    status_httpd = StatusHTTPServer(
+        (config.status_host, config.status_port), broker, server_cert.cert_file
+    )
     threading.Thread(target=status_httpd.serve_forever, daemon=True).start()
     _logger.info(
         "[op=startup] cert-broker domain=%s source=%s hostname=%s listening on %s:%s status on %s:%s",
-        config.domain, config.cert_source, config.hostname, config.listen_host, config.listen_port,
-        config.status_host, config.status_port,
+        config.domain,
+        config.cert_source,
+        config.hostname,
+        config.listen_host,
+        config.listen_port,
+        config.status_host,
+        config.status_port,
     )
     try:
         httpd.serve_forever()

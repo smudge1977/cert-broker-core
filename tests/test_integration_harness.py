@@ -19,22 +19,22 @@ def test_failure_cleans_up_and_forwards_compose_files(tmp_path, issuer, fail_at)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     scripts = {
-        "docker": r'''#!/bin/bash
+        "docker": r"""#!/bin/bash
 printf '%s\n' "$*" >> "$DOCKER_LOG"
 if [[ "$FAIL_AT" == startup && " $* " == *" up -d --build --wait broker "* ]]; then
     exit 23
 fi
 echo fixture
-''',
-        "openssl": r'''#!/bin/bash
+""",
+        "openssl": r"""#!/bin/bash
 while (($#)); do
     case "$1" in
         -out|-keyout) printf 'fixture\n' > "$2"; shift 2 ;;
         *) shift ;;
     esac
 done
-''',
-        "curl": r'''#!/bin/bash
+""",
+        "curl": r"""#!/bin/bash
 while (($#)); do
     if [[ "$1" == --output && "$2" != /dev/null ]]; then
         echo '{}' > "$2"
@@ -43,13 +43,13 @@ while (($#)); do
         shift
     fi
 done
-''',
-        "python3": r'''#!/bin/bash
+""",
+        "python3": r"""#!/bin/bash
 if [[ "$1" == integration/verify.py ]]; then
     printf '%s\n' "$@" > "$VERIFY_LOG"
     exit 42
 fi
-''',
+""",
     }
     for name, content in scripts.items():
         executable = bin_dir / name
@@ -66,7 +66,11 @@ fi
     }
     result = subprocess.run(
         [str(ROOT / "integration/test-integration.sh"), "--run", "--issuer", issuer],
-        cwd=ROOT, env=env, capture_output=True, text=True, check=False,
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
     assert result.returncode == (23 if fail_at == "startup" else 42), result.stderr
@@ -93,6 +97,14 @@ def test_dehydrated_key_digest_is_calculated_inside_client(monkeypatch):
     monkeypatch.setattr(verify.subprocess, "run", run)
     assert verify.dehydrated_key_digest(["docker", "compose"]) == "public-key-digest"
     command, kwargs = calls[0]
-    assert command[:7] == ["docker", "compose", "exec", "-T", "dehydrated", "/opt/cert-broker-venv/bin/python", "-c"]
+    assert command[:7] == [
+        "docker",
+        "compose",
+        "exec",
+        "-T",
+        "dehydrated",
+        "/opt/cert-broker-venv/bin/python",
+        "-c",
+    ]
     assert "/run/dehydrated/site.key" in command[7]
     assert kwargs == {"check": True, "capture_output": True, "text": True}

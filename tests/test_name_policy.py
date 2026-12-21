@@ -39,9 +39,7 @@ def test_default_policy_remains_login_subtree(route53_config, registry):
 
 @pytest.mark.parametrize("name", ["caddy-test.lab181.example.com", "example.com"])
 def test_controlled_star_allows_names_in_base_domain(route53_config, registry, name):
-    broker, cert, issuer = _broker(
-        route53_config, registry, "caddy", {"caddy": (".*",)}
-    )
+    broker, cert, issuer = _broker(route53_config, registry, "caddy", {"caddy": (".*",)})
 
     status, payload = broker.renew(cert, _body(name))
 
@@ -52,9 +50,7 @@ def test_controlled_star_allows_names_in_base_domain(route53_config, registry, n
 
 @pytest.mark.parametrize("name", ["example.net", "example.com.evil.test"])
 def test_controlled_star_rejects_names_outside_base_domain(route53_config, registry, name):
-    broker, cert, issuer = _broker(
-        route53_config, registry, "caddy", {"caddy": (".*",)}
-    )
+    broker, cert, issuer = _broker(route53_config, registry, "caddy", {"caddy": (".*",)})
 
     status, _ = broker.renew(cert, _body(name))
 
@@ -75,9 +71,7 @@ def test_controlled_policy_matches_any_pattern(route53_config, registry, name):
 
 
 def test_controlled_policy_takes_precedence_over_login_subtree(route53_config, registry):
-    broker, cert, issuer = _broker(
-        route53_config, registry, "lab181", {"lab181": (r"only\..*",)}
-    )
+    broker, cert, issuer = _broker(route53_config, registry, "lab181", {"lab181": (r"only\..*",)})
 
     status, _ = broker.renew(cert, _body("lab181.example.com"))
 
@@ -104,9 +98,7 @@ def test_pathological_regex_match_is_bounded(route53_config, registry):
 
 
 def test_controlled_policy_rejects_request_if_any_san_denied(route53_config, registry):
-    broker, cert, issuer = _broker(
-        route53_config, registry, "caddy", {"caddy": (r"allowed\..*",)}
-    )
+    broker, cert, issuer = _broker(route53_config, registry, "caddy", {"caddy": (r"allowed\..*",)})
 
     status, _ = broker.renew(
         cert,

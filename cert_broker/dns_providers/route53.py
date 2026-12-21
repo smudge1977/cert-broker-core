@@ -14,6 +14,7 @@ own registered names, never an arbitrary name in the zone.
 Credentials come from the standard AWS env vars (AWS_ACCESS_KEY_ID /
 AWS_SECRET_ACCESS_KEY), which boto3 picks up on its own.
 """
+
 import os
 
 import boto3

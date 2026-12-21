@@ -1,4 +1,5 @@
 """Low-cardinality operational metrics and local readiness checks."""
+
 import threading
 from collections import Counter
 from pathlib import Path
@@ -46,8 +47,14 @@ class BrokerMetrics:
         with self._lock:
             requests = dict(self._requests)
             outcomes = dict(self._outcomes)
-            request_duration = (self._request_duration_count, self._request_duration_sum)
-            issuance_duration = (self._issuance_duration_count, self._issuance_duration_sum)
+            request_duration = (
+                self._request_duration_count,
+                self._request_duration_sum,
+            )
+            issuance_duration = (
+                self._issuance_duration_count,
+                self._issuance_duration_sum,
+            )
             authorization = (self._authorization_allowed, self._authorization_denied)
             uptime = monotonic() - self._started_at
 
@@ -74,7 +81,13 @@ class BrokerMetrics:
                 f'cert_broker_issuance_total{{result="failure"}} {outcomes.get("issuance_failure", 0)}',
             ]
         )
-        lines.extend(_summary("cert_broker_request_duration_seconds", "Renewal request duration", request_duration))
+        lines.extend(
+            _summary(
+                "cert_broker_request_duration_seconds",
+                "Renewal request duration",
+                request_duration,
+            )
+        )
         lines.extend(
             _summary(
                 "cert_broker_issuance_duration_seconds",

@@ -6,6 +6,7 @@ finalize, download.
 Not a general-purpose ACME library: no HTTP-01/TLS-ALPN-01 or multi-domain SAN
 orders. ACME requests use bounded retries for transient network and server errors.
 """
+
 import base64
 import hashlib
 import json
@@ -81,7 +82,11 @@ class AcmeClient:
         r, s = decode_dss_signature(der_sig)
         size = (self._key.key_size + 7) // 8
         sig = r.to_bytes(size, "big") + s.to_bytes(size, "big")
-        return {"protected": protected_b64, "payload": payload_b64, "signature": _b64url(sig)}
+        return {
+            "protected": protected_b64,
+            "payload": payload_b64,
+            "signature": _b64url(sig),
+        }
 
     def _post(self, url: str, payload: dict | bytes | str) -> requests.Response:
         body = b"" if payload == "" else json.dumps(payload).encode()
@@ -93,7 +98,10 @@ class AcmeClient:
                     )
                     nonce_response.raise_for_status()
                     self._nonce = nonce_response.headers["Replay-Nonce"]
-                except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
+                except (
+                    requests.exceptions.Timeout,
+                    requests.exceptions.ConnectionError,
+                ) as exc:
                     if attempt == ACME_MAX_ATTEMPTS:
                         raise AcmeError(
                             f"could not obtain ACME nonce after {attempt} attempts: {exc}"
@@ -118,7 +126,10 @@ class AcmeClient:
                     headers={"Content-Type": "application/jose+json"},
                     timeout=ACME_TIMEOUT,
                 )
-            except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as exc:
+            except (
+                requests.exceptions.Timeout,
+                requests.exceptions.ConnectionError,
+            ) as exc:
                 if attempt == ACME_MAX_ATTEMPTS:
                     raise AcmeError(
                         f"ACME request to {url} timed out after {attempt} attempts: {exc}"
@@ -134,12 +145,20 @@ class AcmeClient:
                 error_type = resp.json().get("type", "")
             except (ValueError, AttributeError):
                 error_type = ""
-            retryable = resp.status_code in (429, 500, 502, 503, 504) or error_type.endswith(":badNonce")
+            retryable = resp.status_code in (
+                429,
+                500,
+                502,
+                503,
+                504,
+            ) or error_type.endswith(":badNonce")
             if not retryable or attempt == ACME_MAX_ATTEMPTS:
                 raise AcmeError(f"ACME request to {url} failed ({resp.status_code}): {resp.text}")
 
             retry_after = resp.headers.get("Retry-After", "")
-            delay = min(int(retry_after), 30) if retry_after.isdigit() else min(2 ** (attempt - 1), 10)
+            delay = (
+                min(int(retry_after), 30) if retry_after.isdigit() else min(2 ** (attempt - 1), 10)
+            )
             time.sleep(delay)
 
         raise AcmeError(f"ACME request to {url} failed after {ACME_MAX_ATTEMPTS} attempts")
@@ -151,7 +170,10 @@ class AcmeClient:
             return
         resp = self._post(
             self._directory["newAccount"],
-            {"termsOfServiceAgreed": True, "contact": [f"mailto:{self._contact_email}"]},
+            {
+                "termsOfServiceAgreed": True,
+                "contact": [f"mailto:{self._contact_email}"],
+            },
         )
         self._account_url = resp.headers["Location"]
 
