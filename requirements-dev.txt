@@ -1,2 +1,7 @@
 -r requirements.txt
-pytest>=8
+# Test dependencies pinned to the successful CI resolution from 2026-12-16.
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+Pygments==2.21.0
+pytest==9.2.0
